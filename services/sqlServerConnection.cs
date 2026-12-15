@@ -1,18 +1,17 @@
-using System;
-using System.Collections.Generic;
 using System.Data;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
 
 namespace ApiPersonas.services
 {
-    public class sqlServerConnection
+    public class SqlServerConnection
     {
-        private static readonly string connectionString = "";
         public SqlConnection conn;
 
-        public sqlServerConnection()
+        public SqlServerConnection(IConfiguration configuration)
         {
+            var connectionString = configuration.GetConnectionString("SqlServer") ?? "";
             conn = new SqlConnection(connectionString);
         }
 

@@ -1,8 +1,7 @@
-﻿using ApiPersonas.Repositories;
-using ApiPersonas.Models;
-using Microsoft.AspNetCore.Http;
+﻿using ApiPersonas.Models;
+using ApiPersonas.Repositories;
+using ApiPersonas.services;
 using Microsoft.AspNetCore.Mvc;
-using Org.BouncyCastle.Asn1.Crmf;
 
 namespace ApiPersonas.Controllers
 {
@@ -10,34 +9,55 @@ namespace ApiPersonas.Controllers
 		[ApiController]
 		public class AuthController : ControllerBase
 		{
-				//clase para procesar un login
+				private readonly IUsuarioRepository _repositories;
+				private readonly IJwtService _jwtService;
 
-				public IPersonaRepository _repositories;
-
-				public AuthController(IPersonaRepository repo)
+				public AuthController(IUsuarioRepository repositories, IJwtService jwtService)
 				{
-						this._repositories = repo;
+						_repositories = repositories;
+						_jwtService = jwtService;
+				}
+
+				[HttpPost("login")]
+				public async Task<IActionResult> Login([FromBody] GetUsuario user)
+				{
+						try
+						{
+								if (user is null ||
+										string.IsNullOrWhiteSpace(user.Nombre) ||
+										string.IsNullOrWhiteSpace(user.Pass))
+								{
+										return BadRequest(new { Mensaje = "Por favor, ingrese todos los datos" });
+								}
+
+								long? idUser = await _repositories.GetByNombreAsync(user.Nombre);
+								if (idUser is null or 0)
+								{
+										return Unauthorized(new { Mensaje = "Nombre o contrasena incorrectos" });
+								}
+
+								string? hashPass = await _repositories.GetPassAsync(idUser.Value);
+								if (string.IsNullOrEmpty(hashPass) || !Encoder.VerifyPassword(user.Pass, hashPass))
+								{
+										return Unauthorized(new { Mensaje = "Nombre o contrasena incorrectos" });
+								}
+
+								var sendUser = new SendUsuario(idUser.Value, user.Nombre);
+								var token = _jwtService.GenerateToken(sendUser);
+								return Ok(new { token, usuario = sendUser });
+						}
+						catch (Exception)
+						{
+								return StatusCode(500, new { Error = "Internal server error" });
+						}
 				}
 
 				//mandar login
-				[HttpGet("/login")]
-				public IActionResult MandarLogin()
+				[HttpGet("/")]
+				public IActionResult SendLogin()
 				{
-						var rutaArchivo = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "auth", "login.html");
-						if (!System.IO.File.Exists(rutaArchivo))
-						{
-								return NotFound("El archivo no existe.");
-						}
-						return PhysicalFile(rutaArchivo, "text/html");
+						//send static files se engarga de wwwroot/
+						return Redirect("/auth/login.html");
 				}
-				/*
-				[HttpPost]
-				[Route("/login")]  // POST Auth/login
-				public IActionResult LoginValidate([FromBody] DtoUsuario data)
-				{
-						//valida el pass y usuario;
-						return StatusCode(200, new { nombre = data.Nombre, pass = data.Pass});
-				}
-				*/
 		}
 }

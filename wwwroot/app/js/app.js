@@ -57,7 +57,7 @@ async function cargarPersonas() {
     tabla.innerHTML = "";
     tabla.appendChild(crearFilaVaciaTabla("Error al cargar los datos desde la API"));
   }
-}ø
+}
 
 /**
  * Renderiza la tabla según la lista de personas proporcionada
@@ -83,8 +83,8 @@ function filtrarPersonas(criterio) {
     renderizarTabla(listaPersonas);
     return;
   }
-  const filtradas = listaPersonas.filter(p => 
-    p.id.toString().includes(termino) || 
+  const filtradas = listaPersonas.filter(p =>
+    p.id.toString().includes(termino) ||
     p.nombre.toLowerCase().includes(termino)
   );
   renderizarTabla(filtradas);

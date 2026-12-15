@@ -1,11 +1,12 @@
-using Microsoft.AspNetCore.Http;
 using ApiPersonas.services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ApiPersonas.Repositories;
 using ApiPersonas.Models;
 
 namespace ApiPersonas.Controllers
 {
+		[Authorize]
 		[Route("[controller]")]
 		[ApiController]
 		public class UsuarioController : ControllerBase
@@ -24,9 +25,9 @@ namespace ApiPersonas.Controllers
 						{
 								return Ok(await _usuarioRepository.GetAllAsync());
 						}
-						catch (Exception ex)
+						catch (Exception)
 						{
-								return StatusCode(500, new { Error = "Internal server error", Details = ex.Message });
+								return StatusCode(500, new { Error = "Internal server error" });
 						}
 				}
 
@@ -35,37 +36,47 @@ namespace ApiPersonas.Controllers
 				{
 						try
 						{
-								if (id <= 0) return BadRequest("Bad Request");
+								if (id <= 0) return BadRequest(new { Error = "ID invalido" });
 								var result = await _usuarioRepository.GetByIdAsync(id);
-								if (result == null) return NotFound();
+								if (result == null) return NotFound(new { Error = "Usuario no encontrado" });
 								return Ok(result);
 						}
-						catch (Exception ex)
+						catch (Exception)
 						{
-								return StatusCode(500, new { Error = "Internal server error", Details = ex.Message });
+								return StatusCode(500, new { Error = "Internal server error" });
 						}
 				}
 
+				[AllowAnonymous]
 				[HttpPost] // POST Usuario/   
 				public async Task<IActionResult> Create([FromBody] GetUsuario data)
 				{
 						try
 						{
-								if (data is null) return BadRequest(new { Error = "data is null" });
-								
-								data = new GetUsuario(data.Nombre, Encoder.HashPassword(data.Pass));
-								var result = await _usuarioRepository.CreateAsync(data);
-								
+								if (data is null || string.IsNullOrWhiteSpace(data.Nombre) || string.IsNullOrWhiteSpace(data.Pass))
+								{
+										return BadRequest(new { Error = "Nombre y pass son obligatorios" });
+								}
+
+								var existingId = await _usuarioRepository.GetByNombreAsync(data.Nombre);
+								if (existingId is not null and > 0)
+								{
+										return Conflict(new { Error = "El nombre de usuario ya existe" });
+								}
+
+								var hashedUser = new GetUsuario(data.Nombre, Encoder.HashPassword(data.Pass));
+								var result = await _usuarioRepository.CreateAsync(hashedUser);
+
 								if (!result.Item1)
 								{
-										return StatusCode(500, new { Error = "can't create user" });
+										return StatusCode(500, new { Error = "No se pudo crear el usuario" });
 								}
-								
-								return CreatedAtAction(nameof(GetById), new { id = result.Item2 }, new { Id = result.Item2, Nombre = data.Nombre });
+
+								return CreatedAtAction(nameof(GetById), new { id = result.Item2 }, new SendUsuario(result.Item2!.Value, hashedUser.Nombre));
 						}
-						catch (Exception ex)
+						catch (Exception)
 						{
-								return StatusCode(500, new { Error = "Internal server error", Details = ex.Message });
+								return StatusCode(500, new { Error = "Internal server error" });
 						}
 				}
 
@@ -74,20 +85,23 @@ namespace ApiPersonas.Controllers
 				{
 						try
 						{
-								if (id <= 0 || data is null) return BadRequest("Bad Request");
-								
-								data = new GetUsuario(data.Nombre, Encoder.HashPassword(data.Pass));
-								
-								if (!await _usuarioRepository.UpdateAsync(id, data)) 
+								if (id <= 0 || data is null || string.IsNullOrWhiteSpace(data.Nombre) || string.IsNullOrWhiteSpace(data.Pass))
 								{
-										return StatusCode(400, new { Message = "Error updating user or user not found" });
+										return BadRequest(new { Error = "Datos invalidos para actualizar" });
 								}
-								
-								return Ok(new { Message = "User updated successfully" });
+
+								var hashedUser = new GetUsuario(data.Nombre, Encoder.HashPassword(data.Pass));
+
+								if (!await _usuarioRepository.UpdateAsync(id, hashedUser))
+								{
+										return NotFound(new { Error = "Usuario no encontrado" });
+								}
+
+								return Ok(new { Message = "Usuario actualizado correctamente" });
 						}
-						catch (Exception ex)
+						catch (Exception)
 						{
-								return StatusCode(500, new { Error = "Internal server error", Details = ex.Message });
+								return StatusCode(500, new { Error = "Internal server error" });
 						}
 				}
 
@@ -96,18 +110,18 @@ namespace ApiPersonas.Controllers
 				{
 						try
 						{
-								if (id <= 0) return BadRequest("Bad Request");
-								
+								if (id <= 0) return BadRequest(new { Error = "ID invalido" });
+
 								if (!await _usuarioRepository.DeleteAsync(id))
 								{
-										return StatusCode(400, new { Message = "Error deleting user or user not found" });
+										return NotFound(new { Error = "Usuario no encontrado" });
 								}
-								
+
 								return NoContent();
 						}
-						catch (Exception ex)
+						catch (Exception)
 						{
-								return StatusCode(500, new { Error = "Internal server error", Details = ex.Message });
+								return StatusCode(500, new { Error = "Internal server error" });
 						}
 				}
 		}

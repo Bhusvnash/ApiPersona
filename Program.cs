@@ -1,26 +1,51 @@
-using ApiPersonas;
+using System.Text;
 using ApiPersonas.Repositories;
+using ApiPersonas.services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllers();
 
-//  DI 
-builder.Services.AddScoped<IPersonaRepository,MysqlPersonaRepository>();
-builder.Services.AddScoped<IUsuarioRepository,MysqlUsuarioRepository>();
+/// DI
+builder.Services.AddScoped<MysqlConnection>();
+builder.Services.AddScoped<SqlServerConnection>();
+builder.Services.AddScoped<IJwtService, JwtService>();
+builder.Services.AddScoped<IPersonaRepository, MysqlPersonaRepository>();
+builder.Services.AddScoped<IUsuarioRepository, MysqlUsuarioRepository>();
+
+var jwtKey = builder.Configuration["Jwt:Key"]
+		?? throw new InvalidOperationException("Jwt:Key not configured.");
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+		.AddJwtBearer(options =>
+		{
+				options.TokenValidationParameters = new TokenValidationParameters
+				{
+						ValidateIssuer = true,
+						ValidateAudience = true,
+						ValidateLifetime = true,
+						ValidateIssuerSigningKey = true,
+						ValidIssuer = builder.Configuration["Jwt:Issuer"],
+						ValidAudience = builder.Configuration["Jwt:Audience"],
+						IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
+				};
+		});
 
 builder.Services.AddCors(options =>
 {
-	options.AddPolicy("dev", policity =>
-	{
-		policity.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader();
-	});
+		options.AddPolicy("dev", policity =>
+		{
+				policity.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader();
+		});
 });
 
 // Configure the HTTP request pipeline.
 Console.ForegroundColor = ConsoleColor.White;
 var app = builder.Build();
 app.UseCors("dev");//any origins to fecht
+
 app.Use(async (context, next) =>
 {
 		var inicio = DateTime.Now;
@@ -45,8 +70,18 @@ app.Use(async (context, next) =>
 		Console.ResetColor();
 });
 
+app.UseStaticFiles();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-app.UseStaticFiles();
-//app usa async callback (httpContext,next= "ya termine continua con el siguiente middleware")
+
+app.Use(async (context, next) =>
+{
+		if (context.Request.Path == "/")
+		{
+				context.Response.Redirect("/auth/login.html");
+				return;
+		}
+		await next();
+});
 app.Run();

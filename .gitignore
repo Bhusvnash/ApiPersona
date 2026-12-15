@@ -43,7 +43,7 @@ artifacts/
 !.vscode/launch.json
 !.vscode/extensions.json
 *.code-workspace
-
+dotnet-tools.json
 # JetBrains Rider / ReSharper
 .idea/
 *_ReSharper*/

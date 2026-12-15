@@ -1,0 +1,82 @@
+@ApiPersonas_HostAddress = http://localhost:5099
+
+### 1. Registrar usuario (publico)
+POST {{ApiPersonas_HostAddress}}/usuario
+Content-Type: application/json
+
+{
+  "nombre": "admin",
+  "pass": "123456"
+}
+
+### 2. Login y captura de token JWT
+# @name login
+POST {{ApiPersonas_HostAddress}}/auth/login
+Content-Type: application/json
+
+{
+  "nombre": "admin",
+  "pass": "123456"
+}
+
+###
+@token = {{login.response.body.token}}
+
+### 3. Listar personas (requiere JWT)
+GET {{ApiPersonas_HostAddress}}/persona
+Accept: application/json
+Authorization: Bearer {{token}}
+
+### 4. Obtener persona por ID
+GET {{ApiPersonas_HostAddress}}/persona/1
+Accept: application/json
+Authorization: Bearer {{token}}
+
+### 5. Crear persona
+POST {{ApiPersonas_HostAddress}}/persona
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "nombre": "Kevin Gracia",
+  "telefono": "1234567890"
+}
+
+### 6. Actualizar persona
+PUT {{ApiPersonas_HostAddress}}/persona/1
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "id": 1,
+  "nombre": "Kevin Gracia Actualizado",
+  "telefono": "3009876543"
+}
+
+### 7. Eliminar persona
+DELETE {{ApiPersonas_HostAddress}}/persona/1
+Authorization: Bearer {{token}}
+
+### 8. Listar usuarios (requiere JWT)
+GET {{ApiPersonas_HostAddress}}/usuario
+Accept: application/json
+Authorization: Bearer {{token}}
+
+### 9. Obtener usuario por ID
+GET {{ApiPersonas_HostAddress}}/usuario/1
+Accept: application/json
+Authorization: Bearer {{token}}
+
+### 10. Actualizar usuario
+PUT {{ApiPersonas_HostAddress}}/usuario/1
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "nombre": "admin",
+  "pass": "nueva123456"
+}
+
+### 11. Eliminar usuario
+DELETE {{ApiPersonas_HostAddress}}/usuario/1
+Authorization: Bearer {{token}}

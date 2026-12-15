@@ -10,27 +10,34 @@ namespace ApiPersonas.Repositories
 {
 		public class SqlServerPersonaRepository : IPersonaRepository
 		{
+				private readonly SqlServerConnection _sqlServer;
+
+				public SqlServerPersonaRepository(SqlServerConnection sqlServer)
+				{
+						_sqlServer = sqlServer;
+				}
+
 				/// <summary>
 				/// Obtiene todas las personas de la base de datos
 				/// </summary>
 				public async Task<List<Persona>> GetAllAsync()
 				{
-						var sqlServer = new sqlServerConnection();
 						var personas = new List<Persona>();
 						try
 						{
-								await sqlServer.ConnectionOpenAsync();
+								await _sqlServer.ConnectionOpenAsync();
 								string query = "SELECT id, nombre, telefono FROM personas";
-								using (var cmd = new SqlCommand(query, sqlServer.conn))
+								using (var cmd = new SqlCommand(query, _sqlServer.conn))
 								{
 										using (var reader = await cmd.ExecuteReaderAsync())
 										{
+												var telOrd = reader.GetOrdinal("telefono");
 												while (await reader.ReadAsync())
 												{
 														personas.Add(new Persona(
 																reader.GetInt64("id"),
 																reader.GetString("nombre"),
-																reader.GetString("telefono")
+																reader.IsDBNull(telOrd) ? null : reader.GetString(telOrd)
 														));
 												}
 										}
@@ -38,7 +45,7 @@ namespace ApiPersonas.Repositories
 						}
 						finally
 						{
-								await sqlServer.ConnectionCloseAsync();
+								await _sqlServer.ConnectionCloseAsync();
 						}
 						return personas;
 				}
@@ -49,22 +56,22 @@ namespace ApiPersonas.Repositories
 				public async Task<Persona?> GetByIdAsync(long id)
 				{
 						Persona? persona = null;
-						var sqlServer = new sqlServerConnection();
 						try
 						{
-								await sqlServer.ConnectionOpenAsync();
+								await _sqlServer.ConnectionOpenAsync();
 								string query = "SELECT id, nombre, telefono FROM personas WHERE id = @id";
-								using (var cmd = new SqlCommand(query, sqlServer.conn))
+								using (var cmd = new SqlCommand(query, _sqlServer.conn))
 								{
 										cmd.Parameters.AddWithValue("@id", id);
 										using (var reader = await cmd.ExecuteReaderAsync())
 										{
 												if (await reader.ReadAsync())
 												{
+														var telOrd = reader.GetOrdinal("telefono");
 														persona = new Persona(
 																reader.GetInt64("id"),
 																reader.GetString("nombre"),
-																reader.GetString("telefono")
+																reader.IsDBNull(telOrd) ? null : reader.GetString(telOrd)
 														);
 												}
 										}
@@ -72,7 +79,7 @@ namespace ApiPersonas.Repositories
 						}
 						finally
 						{
-								await sqlServer.ConnectionCloseAsync();
+								await _sqlServer.ConnectionCloseAsync();
 						}
 						return persona;
 				}
@@ -82,15 +89,14 @@ namespace ApiPersonas.Repositories
 				/// </summary>
 				public async Task<(bool, long)> CreateAsync(Persona persona)
 				{
-						var sqlServer = new sqlServerConnection();
 						try
 						{
-								await sqlServer.ConnectionOpenAsync();
+								await _sqlServer.ConnectionOpenAsync();
 								var query = "INSERT INTO personas (nombre, telefono) OUTPUT INSERTED.id VALUES (@nombre, @telefono)";
-								using (var cmd = new SqlCommand(query, sqlServer.conn))
+								using (var cmd = new SqlCommand(query, _sqlServer.conn))
 								{
 										cmd.Parameters.AddWithValue("@nombre", persona.Nombre);
-										cmd.Parameters.AddWithValue("@telefono", persona.Telefono);
+										cmd.Parameters.AddWithValue("@telefono", (object?)persona.Telefono ?? DBNull.Value);
 										var result = await cmd.ExecuteScalarAsync();
 										long idGenerado = result != null ? Convert.ToInt64(result) : 0;
 										return (idGenerado > 0, idGenerado);
@@ -98,7 +104,7 @@ namespace ApiPersonas.Repositories
 						}
 						finally
 						{
-								await sqlServer.ConnectionCloseAsync();
+								await _sqlServer.ConnectionCloseAsync();
 						}
 				}
 
@@ -107,23 +113,22 @@ namespace ApiPersonas.Repositories
 				/// </summary>
 				public async Task<bool> UpdateAsync(Persona persona)
 				{
-						var sqlServer = new sqlServerConnection();
 						try
 						{
-								await sqlServer.ConnectionOpenAsync();
+								await _sqlServer.ConnectionOpenAsync();
 								string query = "UPDATE personas SET nombre = @nombre, telefono = @telefono WHERE id = @id";
-								using (var cmd = new SqlCommand(query, sqlServer.conn))
+								using (var cmd = new SqlCommand(query, _sqlServer.conn))
 								{
 										cmd.Parameters.AddWithValue("@id", persona.Id);
 										cmd.Parameters.AddWithValue("@nombre", persona.Nombre);
-										cmd.Parameters.AddWithValue("@telefono", persona.Telefono);
+										cmd.Parameters.AddWithValue("@telefono", (object?)persona.Telefono ?? DBNull.Value);
 										int rowsAffected = await cmd.ExecuteNonQueryAsync();
 										return rowsAffected > 0;
 								}
 						}
 						finally
 						{
-								await sqlServer.ConnectionCloseAsync();
+								await _sqlServer.ConnectionCloseAsync();
 						}
 				}
 
@@ -132,12 +137,11 @@ namespace ApiPersonas.Repositories
 				/// </summary>
 				public async Task<bool> DeleteByIdAsync(long id)
 				{
-						var sqlServer = new sqlServerConnection();
 						try
 						{
-								await sqlServer.ConnectionOpenAsync();
+								await _sqlServer.ConnectionOpenAsync();
 								var query = "DELETE FROM personas WHERE id = @id";
-								using (var cmd = new SqlCommand(query, sqlServer.conn))
+								using (var cmd = new SqlCommand(query, _sqlServer.conn))
 								{
 										cmd.Parameters.AddWithValue("@id", id);
 										int rowsAffected = await cmd.ExecuteNonQueryAsync();
@@ -146,7 +150,7 @@ namespace ApiPersonas.Repositories
 						}
 						finally
 						{
-								await sqlServer.ConnectionCloseAsync();
+								await _sqlServer.ConnectionCloseAsync();
 						}
 				}
 		}

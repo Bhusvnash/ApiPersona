@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using MySql.Data.MySqlClient;
 using System.Threading.Tasks;
 
@@ -5,11 +6,12 @@ namespace ApiPersonas.services
 {
 		public class MysqlConnection
 		{
-				public static readonly string connectionString = "Server=localhost;Database=db_personas;User=root;Password=;";
 				public MySqlConnection conn;
 
-				public MysqlConnection()
+				public MysqlConnection(IConfiguration configuration)
 				{
+						var connectionString = configuration.GetConnectionString("MySql")
+								?? throw new InvalidOperationException("Connection string 'MySql' not found.");
 						conn = new MySqlConnection(connectionString);
 				}
 

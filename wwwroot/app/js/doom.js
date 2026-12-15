@@ -35,7 +35,7 @@ function crearInput({ id, label, type = "text", value = "", placeholder = "" }) 
   input.type = type;
   input.className = "form-control";
   input.id = id;
-  input.value = value;
+  input.value = value;  
   if (placeholder) input.placeholder = placeholder;
 
   div.append(labelElement, input);
@@ -54,7 +54,8 @@ function crearFilaTabla(person) {
   tdId.className = "fw-bold text-secondary";
   tdId.textContent = `#${person.id}`;
 
-  const tdNombre = document.createElement("td");
+  const tdNombre =
+  document.createElement("td");
   tdNombre.textContent = person.nombre;
 
   const tdTelefono = document.createElement("td");

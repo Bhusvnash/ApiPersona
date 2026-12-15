@@ -13,5 +13,8 @@ namespace ApiPersonas.Repositories
 				public Task<bool> UpdateAsync(long id, GetUsuario usuario);
 				public Task<bool> DeleteAsync(long id);
 
+				//for login 
+				public Task<long?> GetByNombreAsync(string nombre);
+				public Task<string?> GetPassAsync(long id);
 		}
 }

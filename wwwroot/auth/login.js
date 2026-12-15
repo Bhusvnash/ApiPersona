@@ -36,40 +36,32 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       setLoading(true);
       try {
-        const loginData = { username, password };
-        let responseOk = true;
-        try {
-          const res = await fetch("/api/auth/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(loginData)
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (data.token) localStorage.setItem("authToken", data.token);
-          }
-        } catch {
-         
-          console.warn("Backend auth endpoint no disponible. Procediendo con la vista GUI.");
+        const res = await fetch("/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nombre: username, pass: password })
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok || !data.token) {
+          mostrarAlerta(data.mensaje || data.Mensaje || data.error || "Nombre o contraseña incorrectos.", "danger");
+          return;
         }
 
-        if (responseOk) {
-          localStorage.setItem("userLogged", username);
-          mostrarAlerta("¡Autenticación exitosa! Redirigiendo...", "success");
+        localStorage.setItem("authToken", data.token);
+        localStorage.setItem("userLogged", data.usuario?.nombre || username);
+        mostrarAlerta("¡Autenticación exitosa! Redirigiendo...", "success");
 
-          setTimeout(() => {
-            // Redirección con ruta relativa hacia la app principal
-            window.location.href = "../app/index.html";
-          }, 1000);
-        }
+        setTimeout(() => {
+          window.location.href = "../app/index.html";
+        }, 500);
       } catch (err) {
-        mostrarAlerta("Error al intentar iniciar sesión. Intenta de nuevo.", "danger");
+        mostrarAlerta("Error al conectar con el servidor. Intenta de nuevo.", "danger");
       } finally {
-        setTimeout(() => setLoading(false), 1000);
+        setLoading(false);
       }
     });
   }
-
   function mostrarAlerta(mensaje, tipo = "danger") {
     if (!alertContainer) return;
     alertContainer.innerHTML = `
@@ -80,7 +72,6 @@ document.addEventListener("DOMContentLoaded", () => {
       </div>
     `;
   }
-
   function setLoading(isLoading) {
     if (!btnSubmit) return;
     if (isLoading) {
