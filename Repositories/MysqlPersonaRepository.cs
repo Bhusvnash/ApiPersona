@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using MySql.Data.MySqlClient;
@@ -11,36 +12,44 @@ namespace ApiPersonas.Repositories
 		/// </summary>
 		public class MysqlPersonaRepository : IPersonaRepository
 		{
+				private readonly MysqlConnection _mysql;
+
+				public MysqlPersonaRepository(MysqlConnection mysql)
+				{
+						_mysql = mysql;
+				}
+
 				/// <summary>
 				/// Obtiene todas las personas de la base de datos
 				/// </summary>
 				public async Task<List<Persona>> GetAllAsync()
 				{
 						var personas = new List<Persona>();
-						var mysql = new MysqlConnection();
 						try
 						{
-								await mysql.OpenAsync();
+								await _mysql.OpenAsync();
 								string query = "SELECT id, nombre, telefono FROM personas";
-								using (var cmd = new MySqlCommand(query, mysql.conn))
+								using (var cmd = new MySqlCommand(query, _mysql.conn))
 								{
 										using (var reader = await cmd.ExecuteReaderAsync())
 										{
+												var idOrd = reader.GetOrdinal("id");
+												var nombreOrd = reader.GetOrdinal("nombre");
+												var telOrd = reader.GetOrdinal("telefono");
 												while (await reader.ReadAsync())
-												{	personas.Add(
-														new			(
-															reader.GetInt64(reader.GetOrdinal("id")),
-															reader.GetString(reader.GetOrdinal("nombre")),
-															reader.GetString(reader.GetOrdinal("telefono"))
-														)
-													);
+												{
+														personas.Add(new Persona(
+																reader.GetInt64(idOrd),
+																reader.GetString(nombreOrd),
+																reader.IsDBNull(telOrd) ? null : reader.GetString(telOrd)
+														));
 												}
 										}
 								}
 						}
 						finally
 						{
-								await mysql.CloseAsync();
+								await _mysql.CloseAsync();
 						}
 						return personas;
 				}
@@ -51,22 +60,22 @@ namespace ApiPersonas.Repositories
 				public async Task<Persona?> GetByIdAsync(long id)
 				{
 						Persona? persona = null;
-						var mysql = new MysqlConnection();
 						try
 						{
-								await mysql.OpenAsync();
+								await _mysql.OpenAsync();
 								string query = "SELECT id, nombre, telefono FROM personas WHERE id = @id";
-								using (var cmd = new MySqlCommand(query, mysql.conn))
+								using (var cmd = new MySqlCommand(query, _mysql.conn))
 								{
 										cmd.Parameters.AddWithValue("@id", id);
 										using (var reader = await cmd.ExecuteReaderAsync())
 										{
 												if (await reader.ReadAsync())
 												{
+														var telOrd = reader.GetOrdinal("telefono");
 														persona = new Persona(
-															reader.GetInt64(reader.GetOrdinal("id")),
-															reader.GetString(reader.GetOrdinal("nombre")),
-															reader.GetString(reader.GetOrdinal("telefono"))
+																reader.GetInt64(reader.GetOrdinal("id")),
+																reader.GetString(reader.GetOrdinal("nombre")),
+																reader.IsDBNull(telOrd) ? null : reader.GetString(telOrd)
 														);
 												}
 										}
@@ -74,7 +83,7 @@ namespace ApiPersonas.Repositories
 						}
 						finally
 						{
-								await mysql.CloseAsync();
+								await _mysql.CloseAsync();
 						}
 						return persona;
 				}
@@ -84,22 +93,21 @@ namespace ApiPersonas.Repositories
 				/// </summary>
 				public async Task<(bool, long)> CreateAsync(Persona persona)
 				{
-						var mysql = new MysqlConnection();
 						try
 						{
-								await mysql.OpenAsync();
+								await _mysql.OpenAsync();
 								string query = "INSERT INTO personas (nombre, telefono) VALUES (@nombre, @telefono)";
-								using (var cmd = new MySqlCommand(query, mysql.conn))
+								using (var cmd = new MySqlCommand(query, _mysql.conn))
 								{
 										cmd.Parameters.AddWithValue("@nombre", persona.Nombre);
-										cmd.Parameters.AddWithValue("@telefono", persona.Telefono);
+										cmd.Parameters.AddWithValue("@telefono", (object?)persona.Telefono ?? DBNull.Value);
 										int rowsAffected = await cmd.ExecuteNonQueryAsync();
 										return (rowsAffected > 0, cmd.LastInsertedId);
 								}
 						}
 						finally
 						{
-								await mysql.CloseAsync();
+								await _mysql.CloseAsync();
 						}
 				}
 
@@ -108,16 +116,15 @@ namespace ApiPersonas.Repositories
 				/// </summary>
 				public async Task<bool> UpdateAsync(Persona persona)
 				{
-						var mysql = new MysqlConnection();
 						try
 						{
-								await mysql.OpenAsync();
+								await _mysql.OpenAsync();
 								string query = "UPDATE personas SET nombre = @nombre, telefono = @telefono WHERE id = @id";
-								using (var cmd = new MySqlCommand(query, mysql.conn))
+								using (var cmd = new MySqlCommand(query, _mysql.conn))
 								{
 										cmd.Parameters.AddWithValue("@id", persona.Id);
 										cmd.Parameters.AddWithValue("@nombre", persona.Nombre);
-										cmd.Parameters.AddWithValue("@telefono", persona.Telefono);
+										cmd.Parameters.AddWithValue("@telefono", (object?)persona.Telefono ?? DBNull.Value);
 
 										int rowsAffected = await cmd.ExecuteNonQueryAsync();
 										return rowsAffected > 0;
@@ -125,7 +132,7 @@ namespace ApiPersonas.Repositories
 						}
 						finally
 						{
-								await mysql.CloseAsync();
+								await _mysql.CloseAsync();
 						}
 				}
 
@@ -134,12 +141,11 @@ namespace ApiPersonas.Repositories
 				/// </summary>
 				public async Task<bool> DeleteByIdAsync(long id)
 				{
-						var mysql = new MysqlConnection();
 						try
 						{
-								await mysql.OpenAsync();
+								await _mysql.OpenAsync();
 								string query = "DELETE FROM personas WHERE id = @id";
-								using (var cmd = new MySqlCommand(query, mysql.conn))
+								using (var cmd = new MySqlCommand(query, _mysql.conn))
 								{
 										cmd.Parameters.AddWithValue("@id", id);
 
@@ -149,7 +155,7 @@ namespace ApiPersonas.Repositories
 						}
 						finally
 						{
-								await mysql.CloseAsync();
+								await _mysql.CloseAsync();
 						}
 				}
 		}

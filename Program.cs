@@ -1,12 +1,37 @@
+using System.Text;
 using ApiPersonas.Repositories;
+using ApiPersonas.services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllers();
 
 /// DI
+builder.Services.AddScoped<MysqlConnection>();
+builder.Services.AddScoped<SqlServerConnection>();
+builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<IPersonaRepository, MysqlPersonaRepository>();
 builder.Services.AddScoped<IUsuarioRepository, MysqlUsuarioRepository>();
+
+var jwtKey = builder.Configuration["Jwt:Key"]
+		?? throw new InvalidOperationException("Jwt:Key not configured.");
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+		.AddJwtBearer(options =>
+		{
+				options.TokenValidationParameters = new TokenValidationParameters
+				{
+						ValidateIssuer = true,
+						ValidateAudience = true,
+						ValidateLifetime = true,
+						ValidateIssuerSigningKey = true,
+						ValidIssuer = builder.Configuration["Jwt:Issuer"],
+						ValidAudience = builder.Configuration["Jwt:Audience"],
+						IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
+				};
+		});
 
 builder.Services.AddCors(options =>
 {
@@ -20,6 +45,7 @@ builder.Services.AddCors(options =>
 Console.ForegroundColor = ConsoleColor.White;
 var app = builder.Build();
 app.UseCors("dev");//any origins to fecht
+
 app.Use(async (context, next) =>
 {
 		var inicio = DateTime.Now;
@@ -44,9 +70,12 @@ app.Use(async (context, next) =>
 		Console.ResetColor();
 });
 
+app.UseStaticFiles();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-app.UseStaticFiles(); app.Use(async (context, next) =>
+
+app.Use(async (context, next) =>
 {
 		if (context.Request.Path == "/")
 		{

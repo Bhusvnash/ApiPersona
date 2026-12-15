@@ -1,5 +1,6 @@
 ﻿using ApiPersonas.Models;
 using ApiPersonas.Repositories;
+using ApiPersonas.services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ApiPersonas.Controllers
@@ -9,41 +10,53 @@ namespace ApiPersonas.Controllers
 		public class AuthController : ControllerBase
 		{
 				private readonly IUsuarioRepository _repositories;
+				private readonly IJwtService _jwtService;
 
-				public AuthController(IUsuarioRepository repositories)
+				public AuthController(IUsuarioRepository repositories, IJwtService jwtService)
 				{
 						_repositories = repositories;
+						_jwtService = jwtService;
 				}
 
 				[HttpPost("login")]
 				public async Task<IActionResult> Login([FromBody] GetUsuario user)
 				{
-						//validar data
-						if (user is null ||
-						string.IsNullOrEmpty(user.Nombre) ||
-						string.IsNullOrEmpty(user.Pass) )
-								return BadRequest(new { Mensaje = "Por favor, ingrese todos los datos" });
-						long? idUser= await _repositories.GetByNombreAsync(user.Nombre);
-						if (idUser is null || idUser==0)
+						try
 						{
-								return BadRequest(new { Mensaje = "Nombre o contrasena incorrectos" });
+								if (user is null ||
+										string.IsNullOrWhiteSpace(user.Nombre) ||
+										string.IsNullOrWhiteSpace(user.Pass))
+								{
+										return BadRequest(new { Mensaje = "Por favor, ingrese todos los datos" });
+								}
+
+								long? idUser = await _repositories.GetByNombreAsync(user.Nombre);
+								if (idUser is null or 0)
+								{
+										return Unauthorized(new { Mensaje = "Nombre o contrasena incorrectos" });
+								}
+
+								string? hashPass = await _repositories.GetPassAsync(idUser.Value);
+								if (string.IsNullOrEmpty(hashPass) || !Encoder.VerifyPassword(user.Pass, hashPass))
+								{
+										return Unauthorized(new { Mensaje = "Nombre o contrasena incorrectos" });
+								}
+
+								var sendUser = new SendUsuario(idUser.Value, user.Nombre);
+								var token = _jwtService.GenerateToken(sendUser);
+								return Ok(new { token, usuario = sendUser });
 						}
-						string hashPass = await _repositories.GetPassAsync(idUser.Value);
-						if (hashPass is null)
+						catch (Exception)
 						{
-								return BadRequest(new { Mensaje = "Nombre o contrasena incorrectos" });
+								return StatusCode(500, new { Error = "Internal server error" });
 						}
-						if (!services.Encoder.VerifyPassword(user.Pass, hashPass))
-						{
-							return BadRequest(new { Mensaje = "Nombre o contrasena incorrectos" });
-						}
-						return Ok(new { Mensaje = "Login exitoso" });
 				}
+
 				//mandar login
 				[HttpGet("/")]
 				public IActionResult SendLogin()
 				{
-						//send static files se engarga de wwwroot/auth
+						//send static files se engarga de wwwroot/
 						return Redirect("/auth/login.html");
 				}
 		}

@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using ApiPersonas.Models;
 using ApiPersonas.Repositories;
@@ -8,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace ApiPersonas.Controllers
 {
+		[Authorize]
 		[ApiController]
 		[Route("[controller]")]
 		public class PersonaController : ControllerBase
@@ -18,10 +18,12 @@ namespace ApiPersonas.Controllers
 				{
 						_repository = repository;
 				}
-				[HttpGet("/index")] // GET /
+
+				[AllowAnonymous]
+				[HttpGet("/index")] // GET /index
 				public IActionResult Index()
 				{
-						var ruta = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "index.html");
+						var ruta = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "app", "index.html");
 						if (!System.IO.File.Exists(ruta))
 						{
 								return NotFound();
@@ -32,56 +34,98 @@ namespace ApiPersonas.Controllers
 				[HttpGet] // GET /persona 
 				public async Task<IActionResult> GetAll()
 				{
-						var personas = await _repository.GetAllAsync();
-						return Ok(personas);
+						try
+						{
+								var personas = await _repository.GetAllAsync();
+								return Ok(personas);
+						}
+						catch (Exception)
+						{
+								return StatusCode(500, new { Error = "Internal server error" });
+						}
 				}
 
 				[HttpGet("{id}")] // GET /persona/{id}
 				public async Task<IActionResult> GetById(long id)
 				{
-						var persona = await _repository.GetByIdAsync(id);
-						if (persona is null)
+						try
 						{
-								return NotFound();
+								if (id <= 0) return BadRequest(new { Error = "ID invalido" });
+								var persona = await _repository.GetByIdAsync(id);
+								if (persona is null)
+								{
+										return NotFound(new { Error = "Persona no encontrada" });
+								}
+								return Ok(persona);
 						}
-						return Ok(persona);
+						catch (Exception)
+						{
+								return StatusCode(500, new { Error = "Internal server error" });
+						}
 				}
 
 				[HttpPost] // POST /persona
 				public async Task<IActionResult> Create([FromBody] Persona persona)
 				{
-						var (success, id) = await _repository.CreateAsync(persona);
-						if (!success)
+						try
 						{
-								return BadRequest();
+								if (persona is null || string.IsNullOrWhiteSpace(persona.Nombre))
+								{
+										return BadRequest(new { Error = "El nombre es obligatorio" });
+								}
+								var (success, id) = await _repository.CreateAsync(persona);
+								if (!success)
+								{
+										return BadRequest(new { Error = "No se pudo crear la persona" });
+								}
+								persona.Id = id;
+								return CreatedAtAction(nameof(GetById), new { id = id }, persona);
 						}
-						persona.Id = id;
-						return CreatedAtAction(nameof(GetById), new { id = id }, persona);
+						catch (Exception)
+						{
+								return StatusCode(500, new { Error = "Internal server error" });
+						}
 				}
 
 				[HttpPut("{id}")] // PUT /persona/{id}
 				public async Task<IActionResult> Update(long id, [FromBody] Persona persona)
 				{
-						if (id != persona.Id)
+						try
 						{
-								return BadRequest();
+								if (id <= 0 || persona is null || id != persona.Id || string.IsNullOrWhiteSpace(persona.Nombre))
+								{
+										return BadRequest(new { Error = "Datos invalidos para actualizar" });
+								}
+								var result = await _repository.UpdateAsync(persona);
+								if (!result)
+								{
+										return NotFound(new { Error = "Persona no encontrada" });
+								}
+								return NoContent();
 						}
-						var result = await _repository.UpdateAsync(persona);
-						if (!result)
+						catch (Exception)
 						{
-								return NotFound();
+								return StatusCode(500, new { Error = "Internal server error" });
 						}
-						return NoContent();
 				}
+
 				[HttpDelete("{id}")] // DELETE /persona/{id}
 				public async Task<IActionResult> Delete(long id)
 				{
-						var result = await _repository.DeleteByIdAsync(id);
-						if (!result)
+						try
 						{
-								return NotFound();
+								if (id <= 0) return BadRequest(new { Error = "ID invalido" });
+								var result = await _repository.DeleteByIdAsync(id);
+								if (!result)
+								{
+										return NotFound(new { Error = "Persona no encontrada" });
+								}
+								return NoContent();
 						}
-						return NoContent();
+						catch (Exception)
+						{
+								return StatusCode(500, new { Error = "Internal server error" });
+						}
 				}
 		}
 }

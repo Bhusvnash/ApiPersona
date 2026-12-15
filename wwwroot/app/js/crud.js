@@ -1,9 +1,23 @@
 // ==========================================
 // CRUD - Comunicación con la API REST (/Persona)
-// Responsabilidad: Peticiones HTTP con rutas relativas
+// Responsabilidad: Peticiones HTTP con rutas relativas y JWT
 // ==========================================
 
 const API_URL = "/Persona";
+
+function getAuthHeaders(extra = {}) {
+  const token = localStorage.getItem("authToken");
+  return token ? { ...extra, Authorization: `Bearer ${token}` } : { ...extra };
+}
+
+function checkAuthResponse(response) {
+  if (response.status === 401) {
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("userLogged");
+    window.location.replace("../auth/login.html");
+    throw new Error("Sesión expirada o no autorizada");
+  }
+}
 
 /**
  * Obtiene la lista completa de personas
@@ -11,7 +25,10 @@ const API_URL = "/Persona";
  */
 async function apiGetAll() {
   try {
-    const response = await fetch(API_URL);
+    const response = await fetch(API_URL, {
+      headers: getAuthHeaders()
+    });
+    checkAuthResponse(response);
     if (!response.ok) throw new Error(`Error en la petición: ${response.status}`);
     return await response.json();
   } catch (error) {
@@ -27,7 +44,10 @@ async function apiGetAll() {
  */
 async function apiGetById(id) {
   try {
-    const response = await fetch(`${API_URL}/${id}`);
+    const response = await fetch(`${API_URL}/${id}`, {
+      headers: getAuthHeaders()
+    });
+    checkAuthResponse(response);
     if (!response.ok) throw new Error(`Error al obtener ID ${id}: ${response.status}`);
     return await response.json();
   } catch (error) {
@@ -45,11 +65,12 @@ async function apiCreate(persona) {
   try {
     const response = await fetch(API_URL, {
       method: "POST",
-      headers: { 
-        "Content-Type": "application/json" 
-      },
+      headers: getAuthHeaders({
+        "Content-Type": "application/json"
+      }),
       body: JSON.stringify(persona)
     });
+    checkAuthResponse(response);
     if (!response.ok) throw new Error(`Error al crear persona: ${response.status}`);
     return await response.json();
   } catch (error) {
@@ -68,11 +89,12 @@ async function apiUpdate(id, persona) {
   try {
     const response = await fetch(`${API_URL}/${id}`, {
       method: "PUT",
-      headers: { 
-        "Content-Type": "application/json" 
-      },
+      headers: getAuthHeaders({
+        "Content-Type": "application/json"
+      }),
       body: JSON.stringify(persona)
     });
+    checkAuthResponse(response);
     if (!response.ok) throw new Error(`Error al actualizar persona ${id}: ${response.status}`);
     return true;
   } catch (error) {
@@ -89,8 +111,10 @@ async function apiUpdate(id, persona) {
 async function apiDeleteById(id) {
   try {
     const response = await fetch(`${API_URL}/${id}`, {
-      method: "DELETE"
+      method: "DELETE",
+      headers: getAuthHeaders()
     });
+    checkAuthResponse(response);
     if (!response.ok) throw new Error(`Error al eliminar persona ${id}: ${response.status}`);
     return true;
   } catch (error) {

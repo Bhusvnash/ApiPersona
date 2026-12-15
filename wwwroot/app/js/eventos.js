@@ -3,9 +3,27 @@
 // 
 
 document.addEventListener("DOMContentLoaded", async () => {
+  if (!localStorage.getItem("authToken")) {
+    window.location.replace("../auth/login.html");
+    return;
+  }
+
+  const currentUserDisplay = document.querySelector("#currentUserDisplay");
+  if (currentUserDisplay) {
+    currentUserDisplay.textContent = localStorage.getItem("userLogged") || "Usuario Activo";
+  }
+
   modal.init();
   await cargarPersonas();
 });
+
+const btnLogout = document.querySelector("#btnLogout");
+if (btnLogout) {
+  btnLogout.addEventListener("click", () => {
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("userLogged");
+  });
+}
 
 
 // Evento: Click en el botón "+ Agregar"
